@@ -1,0 +1,12 @@
+{
+  "name": "ITG Harmonizer DSP",
+  "id": "org.itg.harmonizer-dsp",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Intelligent diatonic harmonizer DSP engine for RESONA BOX",
+  "sources": [
+    "src/dsp.cpp",
+    "src/ui.cpp",
+    "src/main.cpp"
+  ]
+}

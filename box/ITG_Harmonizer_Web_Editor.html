@@ -1,0 +1,1373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ITG Harmonizer Preset Editor</title>
+  <style>
+:root {
+  --bg: #0c0f16;
+  --panel: #151b28;
+  --panel-alt: #1b2234;
+  --border: #2c3852;
+  --text: #eef3ff;
+  --muted: #8b99b8;
+  --cyan: #00dcff;
+  --amber: #ffa514;
+  --green: #32dc6e;
+  --red: #f03c3c;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+.shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 20px 28px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+h1 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+h1 span { color: var(--muted); font-weight: 400; font-size: 16px; }
+
+.conn-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lang-btn.active {
+  background: var(--cyan);
+  color: #09131c;
+}
+
+.status-badge {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.status-badge.ok { border-color: var(--green); color: var(--green); }
+.status-badge.err { border-color: var(--red); color: var(--red); }
+
+.btn {
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  color: var(--text);
+  padding: 8px 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.15); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary { background: #174b78; border-color: #2f7ec0; }
+.btn-cyan { background: #0e4c5c; border-color: var(--cyan); color: #d8fbff; }
+.btn-amber { background: #663f08; border-color: var(--amber); color: #fff1d6; }
+.btn-green { background: #14532b; border-color: var(--green); color: #dcffea; }
+.btn-ghost { background: transparent; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.file-name-label { color: var(--muted); font-size: 12px; }
+.input-filename {
+  width: 280px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+
+.progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.progress-bar {
+  flex: 1;
+  height: 10px;
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan), var(--green));
+  transition: width 0.1s linear;
+}
+
+.global-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.global-bar select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.hint { color: var(--muted); font-size: 12px; }
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  gap: 16px;
+  margin-top: 14px;
+}
+
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: 1fr; }
+}
+
+.preset-list-panel, .editor-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.panel-header h2 { margin: 0; font-size: 16px; }
+.panel-header small { color: var(--muted); }
+.editor-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.table-scroll {
+  max-height: 490px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.preset-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.preset-table th {
+  position: sticky;
+  top: 0;
+  background: var(--panel-alt);
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.preset-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(44, 56, 82, 0.45);
+  cursor: pointer;
+}
+.preset-table tr:hover td { background: rgba(0, 220, 255, 0.08); }
+.preset-table tr.selected td { background: rgba(0, 220, 255, 0.18); }
+.preset-table tr.active-slot td:first-child {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field-wide { grid-column: 1 / -1; }
+.field label { color: var(--muted); font-size: 12px; }
+.field input[type="text"], .field select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.field input[type="range"] { width: 100%; accent-color: var(--cyan); }
+
+.log-box {
+  margin-top: 14px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 70px;
+  max-height: 130px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="title-wrap">
+        <div class="brand">ITG / RESONA BOX WEB EDITOR</div>
+        <h1>ITG Harmonizer <span>Preset Manager</span></h1>
+      </div>
+      <div class="conn-panel">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" id="btn-lang-en" class="lang-btn active">EN</button>
+          <button type="button" id="btn-lang-jp" class="lang-btn">JP</button>
+        </div>
+        <span id="status" class="status-badge" role="status">Not Connected</span>
+        <button id="btn-connect" type="button" class="btn btn-primary" data-i18n="btnConnect">Connect Resona Box</button>
+        <button id="btn-demo" type="button" class="btn btn-ghost" data-i18n="btnDemo">Demo</button>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Backup and Restore Controls">
+      <div class="tool-group">
+        <button id="btn-read" type="button" class="btn btn-cyan" data-i18n="btnRead" disabled>Read 32 Presets from Box</button>
+        <button id="btn-write-all" type="button" class="btn btn-amber" data-i18n="btnWriteAll" disabled>Write All 32 to Box</button>
+      </div>
+      <div class="tool-group file-group">
+        <label class="file-name-label" for="save-filename" data-i18n="lblFilename">Filename:</label>
+        <input id="save-filename" type="text" class="input-filename" spellcheck="false">
+        <button id="btn-refresh-name" type="button" class="btn btn-ghost" data-i18n="btnRefreshName">Timestamp</button>
+        <button id="btn-save-json" type="button" class="btn btn-green" data-i18n="btnSaveJson">Save As (JSON)</button>
+        <button id="btn-load-json" type="button" class="btn btn-ghost" data-i18n="btnLoadJson">Load JSON</button>
+        <input id="file-input" type="file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+
+    <div class="progress-wrap" id="progress-wrap" hidden>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <span id="progress-text">0 / 32</span>
+    </div>
+
+    <div class="global-bar">
+      <div class="meta-item">
+        <label for="global-midi-ch">MIDI Channel</label>
+        <select id="global-midi-ch"></select>
+      </div>
+      <div class="meta-item">
+        <span><span data-i18n="lblActiveSlot">Active Slot:</span> <strong id="meta-active-slot">01</strong></span>
+      </div>
+      <div class="meta-item">
+        <span class="hint" data-i18n="hintBackup">Back up as JSON before updating or reinstalling the Box App, then write presets back anytime.</span>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <section class="preset-list-panel" aria-label="32 Presets">
+        <div class="panel-header">
+          <h2 data-i18n="listHeading">Presets (01 - 32)</h2>
+          <small data-i18n="listSubhint">★ = Active on Box · Click to edit · Double-click to switch on Box</small>
+        </div>
+        <div class="table-scroll">
+          <table class="preset-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Key 1 / 2</th>
+                <th>Scale</th>
+                <th>Harm</th>
+                <th>Mix</th>
+                <th>SW</th>
+              </tr>
+            </thead>
+            <tbody id="preset-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="editor-panel" aria-label="Selected Preset Editor">
+        <div class="panel-header">
+          <h2 id="editor-heading">Edit Slot 01</h2>
+          <div class="editor-actions">
+            <button id="btn-audition" type="button" class="btn btn-ghost" data-i18n="btnAudition" disabled>Select on Box</button>
+            <button id="btn-write-one" type="button" class="btn btn-cyan" data-i18n="btnWriteOne" disabled>Save This Slot to Box</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field field-wide">
+            <label for="ed-name" data-i18n="lblPresetName">Preset Name (max 15 chars: A-Z 0-9 - _ /)</label>
+            <input id="ed-name" type="text" maxlength="15" autocomplete="off">
+          </div>
+
+          <div class="field">
+            <label for="ed-key1" data-i18n="lblKey1">Key 1 (Cyan)</label>
+            <select id="ed-key1"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-key2" data-i18n="lblKey2">Key 2 (Amber)</label>
+            <select id="ed-key2"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-scale" data-i18n="lblScale">Scale</label>
+            <select id="ed-scale"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-interval" data-i18n="lblInterval">Harmony Interval</label>
+            <select id="ed-interval"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-enc2" data-i18n="lblEnc2">ENC2 Switch Mode</label>
+            <select id="ed-enc2"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-mix"><span data-i18n="lblMix">Mix:</span> <strong id="ed-mix-val">50%</strong></label>
+            <input id="ed-mix" type="range" min="0" max="100" value="50">
+          </div>
+
+          <div class="field field-wide">
+            <label for="ed-detune"><span data-i18n="lblDetune">Detune:</span> <strong id="ed-detune-val">0 ct</strong></label>
+            <input id="ed-detune" type="range" min="-20" max="20" value="0">
+          </div>
+        </div>
+
+        <div id="log-box" class="log-box" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+(() => {
+'use strict';
+// ITG Harmonizer SysEx protocol (USB / BLE MIDI).
+// Prefix: F0 7D 49 54 47 48 ('ITGH') ... F7 (never starts with reserved F0 7D 4E 43)
+const SYSEX_HEADER = Object.freeze([0xF0, 0x7D, 0x49, 0x54, 0x47, 0x48]);
+const MAX_PRESETS = 32;
+const MAX_NAME_LEN = 15;
+const KEYS = Object.freeze(["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]);
+const SCALES = Object.freeze(["MAJOR", "NAT MINOR", "HARM MIN", "MEL MINOR"]);
+const INTERVALS = Object.freeze(["-1 OCT", "-6TH", "-5TH", "-4TH", "-3RD", "+3RD", "+4TH", "+5TH", "+6TH", "+1 OCT"]);
+const ENC2_MODES = Object.freeze(["TOGGLE", "MOM-ON", "KEY1/2"]);
+const CHARSET_RE = /[^A-Z0-9\-_ /]/g;
+const CMD = Object.freeze({
+  GET_META: 0x01,
+  GET_PRESET: 0x02,
+  SET_PRESET: 0x03,
+  SET_META: 0x04,
+  SELECT_SLOT: 0x05,
+});
+const REPLY = Object.freeze({
+  META: 0x11,
+  PRESET: 0x12,
+  SET_PRESET_ACK: 0x13,
+  SET_META_ACK: 0x14,
+  SELECT_SLOT_ACK: 0x15,
+  ERROR: 0x1F,
+});
+function xorChecksum(bytes, start, end) {
+  let x = 0;
+  for (let i = start; i < end; i++) x ^= (bytes[i] & 0x7F);
+  return x & 0x7F;
+}
+function sanitizeName(name) {
+  const up = String(name || "").toUpperCase().replace(CHARSET_RE, " ").trim().slice(0, MAX_NAME_LEN);
+  return up || "UNTITLED";
+}
+function clampInt(v, lo, hi, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  const r = Math.round(n);
+  return r < lo ? lo : (r > hi ? hi : r);
+}
+function isItghSysex(data) {
+  if (!data || data.length < 8 || data[0] !== 0xF0 || data[data.length - 1] !== 0xF7) return false;
+  for (let i = 0; i < SYSEX_HEADER.length; i++) {
+    if (data[i] !== SYSEX_HEADER[i]) return false;
+  }
+  return true;
+}
+const encodeGetMeta = () => new Uint8Array([...SYSEX_HEADER, CMD.GET_META, 0xF7]);
+const encodeGetPreset = (slot) => new Uint8Array([...SYSEX_HEADER, CMD.GET_PRESET, clampInt(slot, 0, 31, 0), 0xF7]);
+const encodeSelectSlot = (slot) => new Uint8Array([...SYSEX_HEADER, CMD.SELECT_SLOT, clampInt(slot, 0, 31, 0), 0xF7]);
+const encodeSetMeta = (activeSlot, midiChannel, reloadActive = true) => new Uint8Array([
+  ...SYSEX_HEADER,
+  CMD.SET_META,
+  clampInt(activeSlot, 0, 31, 0),
+  clampInt(midiChannel, 0, 16, 0),
+  reloadActive ? 1 : 0,
+  0xF7,
+]);
+function encodeSetPreset(preset, commit = false) {
+  const slot = clampInt(preset.slot, 0, 31, 0);
+  const name = sanitizeName(preset.name);
+  const out = new Uint8Array(33);
+  out.set(SYSEX_HEADER, 0);
+  out[6] = CMD.SET_PRESET;
+  out[7] = slot;
+  for (let i = 0; i < MAX_NAME_LEN; i++) {
+    out[8 + i] = i < name.length ? (name.charCodeAt(i) & 0x7F) : 0;
+  }
+  out[23] = clampInt(preset.key1, 0, 11, 0);
+  out[24] = clampInt(preset.key2, 0, 11, 7);
+  out[25] = clampInt(preset.scale, 0, 3, 0);
+  out[26] = clampInt(preset.interval, 0, 9, 5);
+  out[27] = clampInt(preset.mix, 0, 100, 50);
+  out[28] = clampInt(preset.enc2_mode, 0, 2, 0);
+  out[29] = clampInt(preset.detune, -20, 20, 0) + 20;
+  out[30] = commit ? 1 : 0;
+  out[31] = xorChecksum(out, 6, 31);
+  out[32] = 0xF7;
+  return out;
+}
+function decodeReply(data) {
+  if (!isItghSysex(data)) return null;
+  const cmd = data[6];
+  if (cmd === REPLY.META && data.length >= 15) {
+    return {
+      type: "meta",
+      protoVer: data[7],
+      presetCount: data[8],
+      activeSlot: data[9],
+      midiChannel: data[10],
+      appVersion: `${data[11]}.${data[12]}.${data[13]}`,
+    };
+  }
+  if (cmd === REPLY.PRESET && data.length >= 32) {
+    if (data[30] !== xorChecksum(data, 6, 30)) {
+      return { type: "error", message: `Slot ${data[7] + 1}: Checksum error` };
+    }
+    let name = "";
+    for (let i = 0; i < MAX_NAME_LEN; i++) {
+      const c = data[8 + i];
+      if (c === 0) break;
+      name += String.fromCharCode(c);
+    }
+    return {
+      type: "preset",
+      preset: {
+        slot: data[7],
+        name: sanitizeName(name),
+        key1: data[23] % 12,
+        key2: data[24] % 12,
+        scale: clampInt(data[25], 0, 3, 0),
+        interval: clampInt(data[26], 0, 9, 5),
+        mix: clampInt(data[27], 0, 100, 50),
+        enc2_mode: clampInt(data[28], 0, 2, 0),
+        detune: clampInt(data[29], 0, 40, 20) - 20,
+      },
+    };
+  }
+  if (cmd === REPLY.SET_PRESET_ACK && data.length >= 10) {
+    return { type: "set_preset_ack", slot: data[7], status: data[8] };
+  }
+  if (cmd === REPLY.SET_META_ACK && data.length >= 9) {
+    return { type: "set_meta_ack", status: data[7] };
+  }
+  if (cmd === REPLY.SELECT_SLOT_ACK && data.length >= 10) {
+    return { type: "select_slot_ack", slot: data[7], status: data[8] };
+  }
+  if (cmd === REPLY.ERROR && data.length >= 10) {
+    return { type: "error", op: data[7], code: data[8], message: `Device error (op=${data[7]}, code=${data[8]})` };
+  }
+  return null;
+}
+function makeDefaultPresets() {
+  const defaults = ["SOLO LEAD", "DUAL 3RD", "POWER 5TH", "OCTAVE UP", "OCTAVE DOWN", "THICK CHORUS"];
+  return Array.from({ length: MAX_PRESETS }, (_, i) => ({
+    slot: i,
+    name: i < 6 ? defaults[i] : `PRESET ${String(i + 1).padStart(2, "0")}`,
+    key1: 0,
+    key2: 7,
+    scale: 0,
+    interval: i === 2 ? 7 : i === 3 ? 9 : i === 4 ? 0 : 5,
+    mix: i === 5 ? 35 : 50,
+    enc2_mode: 0,
+    detune: i === 5 ? 10 : 0,
+  }));
+}
+
+
+const target = Object.freeze({ appId: "org.itg.harmonizer-box", appVersion: "1.1.0", protocolVersion: 1 });
+
+function createDemoTransport(onMessage) {
+  let activeSlot = 0;
+  let midiChannel = 0;
+  const presets = makeDefaultPresets();
+  const reply = (arr) => queueMicrotask(() => onMessage(new Uint8Array(arr)));
+  return {
+    transport: 'demo',
+    send: async (bytes) => {
+      if (!isItghSysex(bytes)) return;
+      const cmd = bytes[6];
+      if (cmd === CMD.GET_META) {
+        reply([...SYSEX_HEADER, 0x11, 1, MAX_PRESETS, activeSlot, midiChannel, 1, 1, 0, 0xF7]);
+      } else if (cmd === CMD.GET_PRESET) {
+        const slot = bytes[7];
+        const p = presets[slot] || presets[0];
+        const out = new Uint8Array(32);
+        out.set(SYSEX_HEADER, 0);
+        out[6] = 0x12;
+        out[7] = slot;
+        for (let i = 0; i < 15; i++) out[8 + i] = i < p.name.length ? p.name.charCodeAt(i) : 0;
+        out[23] = p.key1;
+        out[24] = p.key2;
+        out[25] = p.scale;
+        out[26] = p.interval;
+        out[27] = p.mix;
+        out[28] = p.enc2_mode;
+        out[29] = p.detune + 20;
+        out[30] = xorChecksum(out, 6, 30);
+        out[31] = 0xF7;
+        reply(out);
+      } else if (cmd === CMD.SET_PRESET && bytes.length === 33) {
+        const slot = bytes[7];
+        let name = '';
+        for (let i = 0; i < 15 && bytes[8 + i] !== 0; i++) name += String.fromCharCode(bytes[8 + i]);
+        presets[slot] = {
+          slot, name: name || 'UNTITLED',
+          key1: bytes[23], key2: bytes[24], scale: bytes[25], interval: bytes[26],
+          mix: bytes[27], enc2_mode: bytes[28], detune: bytes[29] - 20,
+        };
+        reply([...SYSEX_HEADER, 0x13, slot, 0, 0xF7]);
+      } else if (cmd === CMD.SET_META && bytes.length >= 11) {
+        activeSlot = bytes[7];
+        midiChannel = bytes[8];
+        reply([...SYSEX_HEADER, 0x14, 0, 0xF7]);
+      } else if (cmd === CMD.SELECT_SLOT) {
+        activeSlot = bytes[7];
+        reply([...SYSEX_HEADER, 0x15, activeSlot, 0, 0xF7]);
+      }
+    },
+    close() {},
+  };
+}
+
+async function openDevice(_target, onMessage, onDisconnect) {
+  if (new URLSearchParams(location.search).get('demo') === '1') {
+    return createDemoTransport(onMessage);
+  }
+  if (!navigator.requestMIDIAccess) {
+    throw Error('このブラウザは Web MIDI に非対応です。Chrome または Edge をご使用ください。');
+  }
+  const access = await navigator.requestMIDIAccess({ sysex: true });
+  const inputs = [...access.inputs.values()].filter((p) => p.state !== 'disconnected');
+  const outputs = [...access.outputs.values()].filter((p) => p.state !== 'disconnected');
+  const matchIn = inputs.filter((p) => /resona\s*box/i.test(p.name));
+  const matchOut = outputs.filter((p) => /resona\s*box/i.test(p.name));
+  if (!matchIn.length || !matchOut.length) {
+    throw Error('Resona Box の MIDI ポートが見つかりません。USB接続とブラウザの MIDI/SysEx 許可を確認してください。');
+  }
+  const input = matchIn[0];
+  const output = matchOut[0];
+  input.onmidimessage = (event) => onMessage(event.data);
+  access.onstatechange = () => {
+    if (input.state === 'disconnected' || output.state === 'disconnected') onDisconnect();
+  };
+  return {
+    transport: 'web-midi',
+    portName: output.name,
+    send: (bytes) => output.send(bytes),
+    close() {
+      input.onmidimessage = null;
+      access.onstatechange = null;
+    },
+  };
+}
+
+class HarmonizerEditorState extends EventTarget {
+  connected = false;
+  busy = false;
+  transport = null;
+  appVersion = '';
+  activeSlot = 0;
+  midiChannel = 0;
+  selectedSlot = 0;
+  presets = makeDefaultPresets();
+  _pending = null;
+
+  _emit(type = 'change', detail = undefined) {
+    this.dispatchEvent(new CustomEvent(type, { detail }));
+  }
+
+  receive(bytes) {
+    const msg = decodeReply(bytes);
+    if (!msg) return;
+    if (msg.type === 'error') {
+      if (this._pending) {
+        const p = this._pending;
+        this._pending = null;
+        p.reject(new Error(msg.message));
+      }
+      return;
+    }
+    if (this._pending && this._pending.expect === msg.type) {
+      const p = this._pending;
+      this._pending = null;
+      p.resolve(msg);
+    }
+  }
+
+  async _sendAndWait(packet, expect, timeoutMs = 1500, retries = 3) {
+    let lastErr = null;
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const res = await this._sendOnce(packet, expect, timeoutMs);
+        await new Promise((r) => setTimeout(r, 8));
+        return res;
+      } catch (e) {
+        lastErr = e;
+        if (!this.connected || attempt === retries - 1) throw e;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+    }
+    throw lastErr;
+  }
+
+  _sendOnce(packet, expect, timeoutMs) {
+    if (!this.connected || !this.transport) {
+      return Promise.reject(new Error('Resona Box に接続されていません。'));
+    }
+    if (this._pending) {
+      return Promise.reject(new Error('通信中です。完了までお待ちください。'));
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this._pending = null;
+        reject(new Error('実機から応答がありません。ITG Harmonizer v1.1.0 以降が起動しているか確認してください。'));
+      }, timeoutMs);
+      this._pending = {
+        expect,
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      };
+      Promise.resolve(this.transport.send(packet)).catch((e) => {
+        if (this._pending) {
+          clearTimeout(timer);
+          this._pending = null;
+          reject(e);
+        }
+      });
+    });
+  }
+
+  async readAllFromDevice(onProgress) {
+    this.busy = true;
+    this._emit('busy');
+    try {
+      const meta = await this._sendAndWait(encodeGetMeta(), 'meta');
+      this.appVersion = meta.appVersion;
+      this.activeSlot = clampInt(meta.activeSlot, 0, MAX_PRESETS - 1, 0);
+      this.midiChannel = clampInt(meta.midiChannel, 0, 16, 0);
+      this.selectedSlot = this.activeSlot;
+
+      const list = [];
+      for (let i = 0; i < MAX_PRESETS; i++) {
+        const r = await this._sendAndWait(encodeGetPreset(i), 'preset');
+        list.push(r.preset);
+        onProgress?.(i + 1, MAX_PRESETS);
+      }
+      this.presets = list;
+      this._emit('change');
+      return { meta, presets: list };
+    } finally {
+      this.busy = false;
+      this._emit('busy');
+    }
+  }
+
+  async writeAllToDevice(onProgress) {
+    this.busy = true;
+    this._emit('busy');
+    try {
+      for (let i = 0; i < MAX_PRESETS; i++) {
+        const commit = false;
+        const ack = await this._sendAndWait(encodeSetPreset(this.presets[i], commit), 'set_preset_ack');
+        if (ack.status !== 0) {
+          throw new Error(`スロット ${i + 1} の書き込みが拒否されました (status=${ack.status})`);
+        }
+        onProgress?.(i + 1, MAX_PRESETS);
+      }
+      await this._sendAndWait(encodeSetMeta(this.activeSlot, this.midiChannel, true), 'set_meta_ack');
+      this._emit('change');
+    } finally {
+      this.busy = false;
+      this._emit('busy');
+    }
+  }
+
+  async writeSinglePreset(slot) {
+    this.busy = true;
+    this._emit('busy');
+    try {
+      const ack = await this._sendAndWait(encodeSetPreset(this.presets[slot], true), 'set_preset_ack');
+      if (ack.status !== 0) {
+        throw new Error(`スロット ${slot + 1} の書き込みが拒否されました (status=${ack.status})`);
+      }
+      this._emit('change');
+    } finally {
+      this.busy = false;
+      this._emit('busy');
+    }
+  }
+
+  async selectSlotOnDevice(slot) {
+    const r = await this._sendAndWait(encodeSelectSlot(slot), 'select_slot_ack');
+    this.activeSlot = r.slot;
+    this.selectedSlot = r.slot;
+    this._emit('change');
+  }
+
+  toExportObject() {
+    return {
+      format: 'itg-harmonizer-presets',
+      version: 1,
+      appId: 'org.itg.harmonizer-box',
+      appVersion: this.appVersion || '1.1.0',
+      exportedAt: new Date().toISOString(),
+      activeSlot: this.activeSlot,
+      midiChannel: this.midiChannel,
+      presets: this.presets.map((p) => ({
+        slot: p.slot + 1,
+        name: sanitizeName(p.name),
+        key1: KEYS[p.key1] ?? 'C',
+        key1Index: p.key1,
+        key2: KEYS[p.key2] ?? 'G',
+        key2Index: p.key2,
+        scale: SCALES[p.scale] ?? 'MAJOR',
+        scaleIndex: p.scale,
+        interval: INTERVALS[p.interval] ?? '+3RD',
+        intervalIndex: p.interval,
+        mix: p.mix,
+        enc2Mode: ENC2_MODES[p.enc2_mode] ?? 'TOGGLE',
+        enc2ModeIndex: p.enc2_mode,
+        detune: p.detune,
+      })),
+    };
+  }
+
+  loadFromExportObject(obj) {
+    if (!obj || !Array.isArray(obj.presets) || obj.presets.length === 0) {
+      throw new Error('有効な ITG Harmonizer プリセット JSON ではありません。');
+    }
+    const base = makeDefaultPresets();
+    for (let idx = 0; idx < obj.presets.length; idx++) {
+      const raw = obj.presets[idx];
+      if (!raw || typeof raw !== 'object') continue;
+      const slot = raw.slot != null ? clampInt(Number(raw.slot) - 1, 0, 31, idx) : clampInt(idx, 0, 31, idx);
+      const resolveIdx = (idxVal, strVal, table, fallback) => {
+        if (idxVal != null && Number.isFinite(Number(idxVal))) return clampInt(idxVal, 0, table.length - 1, fallback);
+        if (typeof strVal === 'string') {
+          const found = table.indexOf(strVal.trim().toUpperCase());
+          if (found >= 0) return found;
+        }
+        return fallback;
+      };
+      base[slot] = {
+        slot,
+        name: sanitizeName(raw.name),
+        key1: resolveIdx(raw.key1Index, raw.key1, KEYS, 0),
+        key2: resolveIdx(raw.key2Index, raw.key2, KEYS, 7),
+        scale: resolveIdx(raw.scaleIndex, raw.scale, SCALES, 0),
+        interval: resolveIdx(raw.intervalIndex, raw.interval, INTERVALS, 5),
+        mix: clampInt(raw.mix, 0, 100, 50),
+        enc2_mode: resolveIdx(raw.enc2ModeIndex ?? raw.enc2_mode, raw.enc2Mode, ENC2_MODES, 0),
+        detune: clampInt(raw.detune, -20, 20, 0),
+      };
+    }
+    this.presets = base;
+    if (obj.activeSlot != null) this.activeSlot = clampInt(obj.activeSlot, 0, 31, 0);
+    if (obj.midiChannel != null) this.midiChannel = clampInt(obj.midiChannel, 0, 16, 0);
+    this.selectedSlot = this.activeSlot;
+    this._emit('change');
+  }
+
+  disconnect() {
+    if (this._pending) {
+      this._pending.reject(new Error('Resona Box が切断されました。'));
+      this._pending = null;
+    }
+    this.connected = false;
+    this.busy = false;
+    this.transport = null;
+    this._emit('change');
+  }
+}
+
+const I18N = {
+  en: {
+    btnConnect: 'Connect Resona Box',
+    btnDemo: 'Demo',
+    btnRead: 'Read 32 Presets from Box',
+    btnWriteAll: 'Write All 32 to Box',
+    lblFilename: 'Filename:',
+    btnRefreshName: 'Timestamp',
+    btnSaveJson: 'Save As (JSON)',
+    btnLoadJson: 'Load JSON',
+    lblActiveSlot: 'Active Slot:',
+    hintBackup: 'Back up as JSON before updating or reinstalling the Box App, then write presets back anytime.',
+    listHeading: 'Presets (01 - 32)',
+    listSubhint: '★ = Active on Box · Click to edit · Double-click to switch on Box',
+    btnAudition: 'Select on Box',
+    btnWriteOne: 'Save This Slot to Box',
+    lblPresetName: 'Preset Name (max 15 chars: A-Z 0-9 - _ /)',
+    lblKey1: 'Key 1 (Cyan)',
+    lblKey2: 'Key 2 (Amber)',
+    lblScale: 'Scale',
+    lblInterval: 'Harmony Interval',
+    lblEnc2: 'ENC2 Switch Mode',
+    lblMix: 'Mix:',
+    lblDetune: 'Detune:',
+    statusNotConnected: 'Not Connected',
+    statusConnecting: 'Connecting...',
+    statusDemo: 'Demo Mode',
+    statusConnected: (p) => `Connected (${p || 'USB MIDI'})`,
+    statusDisconnected: 'Disconnected',
+    statusError: 'Connection Error',
+    editHeading: (slotStr) => `Edit Slot ${slotStr}`,
+    starTitle: 'Currently active slot on Resona Box',
+    confirmWriteAll: 'Write all 32 presets and MIDI settings to Resona Box and save to flash?',
+    logConnecting: (s) => `${s} — Reading 32 presets from device...`,
+    logReadDoneMeta: (ver, slotStr) => `Loaded: ITG Harmonizer v${ver} (Active Slot ${slotStr})`,
+    logReadingAll: 'Reading all 32 presets from device...',
+    logReadDone: 'Loaded all 32 presets.',
+    logReadErr: (m) => `Read error: ${m}`,
+    logWritingAll: 'Writing all 32 presets to device...',
+    logWriteDone: 'Wrote and saved all 32 presets to Resona Box.',
+    logWriteErr: (m) => `Write error: ${m}`,
+    logWriteOneDone: (slotStr, name) => `Saved Slot ${slotStr} (${name}) to Resona Box.`,
+    logSaveErr: (m) => `Save error: ${m}`,
+    logSwitchDone: (slotStr, name) => `Switched active slot on device to ${slotStr}${name ? ` (${name})` : ''}.`,
+    logSwitchErr: (m) => `Switch error: ${m}`,
+    logDisconnected: 'Resona Box was disconnected.',
+    logErr: (m) => `Error: ${m}`,
+    logSavedFile: (n) => `Saved to PC: ${n}`,
+    logDownloadedFile: (n) => `Downloaded JSON: ${n}`,
+    logLoadedJson: (n) => `Loaded JSON (${n}). Click "Write All 32 to Box" to restore to device.`,
+    logLoadJsonErr: (m) => `JSON load error: ${m}`,
+  },
+  jp: {
+    btnConnect: 'Resona Box に接続',
+    btnDemo: 'デモ起動',
+    btnRead: '実機から32プリセット読込',
+    btnWriteAll: '全32プリセットを実機へ書き戻す',
+    lblFilename: '保存ファイル名:',
+    btnRefreshName: '日時更新',
+    btnSaveJson: '名前を付けて保存 (JSON)',
+    btnLoadJson: 'PCからJSON読込',
+    lblActiveSlot: '実機選択中:',
+    hintBackup: '※JSON保存後にBox Appを更新・再インストールしても「PCからJSON読込 → 全32プリセットを実機へ書き戻す」で復元できます。',
+    listHeading: 'プリセット一覧 (01 - 32)',
+    listSubhint: '★ = 実機で選択中 · クリックで編集 · ダブルクリックで実機切替',
+    btnAudition: '実機でこのスロットを選択',
+    btnWriteOne: 'この1スロットだけ実機保存',
+    lblPresetName: 'プリセット名 (最大15文字・半角英数 / - _ /)',
+    lblKey1: 'Key 1 (シアン)',
+    lblKey2: 'Key 2 (アンバー)',
+    lblScale: 'スケール (Scale)',
+    lblInterval: 'ハモリ度数 (Interval)',
+    lblEnc2: 'ENC2 スイッチ動作',
+    lblMix: 'ミックス (Mix):',
+    lblDetune: 'デチューン (Detune):',
+    statusNotConnected: '未接続',
+    statusConnecting: '接続中...',
+    statusDemo: 'デモ接続中',
+    statusConnected: (p) => `接続済み (${p || 'USB MIDI'})`,
+    statusDisconnected: '切断されました',
+    statusError: '接続エラー',
+    editHeading: (slotStr) => `Slot ${slotStr} 編集`,
+    starTitle: 'Resona Box 実機で現在選択中のスロット',
+    confirmWriteAll: '現在の32プリセットとMIDI設定を Resona Box 実機へ書き戻してフラッシュ保存しますか？',
+    logConnecting: (s) => `${s} — 実機から32プリセットを読み込みます...`,
+    logReadDoneMeta: (ver, slotStr) => `読込完了: ITG Harmonizer v${ver} (Active Slot ${slotStr})`,
+    logReadingAll: '実機から全32プリセットを読み込み中...',
+    logReadDone: '全32プリセットを読み込みました。',
+    logReadErr: (m) => `読込エラー: ${m}`,
+    logWritingAll: '全32プリセットを実機へ書き込み中...',
+    logWriteDone: '全32プリセットの実機書き戻しと保存が完了しました。',
+    logWriteErr: (m) => `書き戻しエラー: ${m}`,
+    logWriteOneDone: (slotStr, name) => `Slot ${slotStr} (${name}) を実機に保存しました。`,
+    logSaveErr: (m) => `保存エラー: ${m}`,
+    logSwitchDone: (slotStr, name) => `実機のスロットを ${slotStr}${name ? ` (${name})` : ''} に切り替えました。`,
+    logSwitchErr: (m) => `切替エラー: ${m}`,
+    logDisconnected: 'Resona Box が切断されました。',
+    logErr: (m) => `エラー: ${m}`,
+    logSavedFile: (n) => `PC に保存しました: ${n}`,
+    logDownloadedFile: (n) => `PC にダウンロード保存しました: ${n}`,
+    logLoadedJson: (n) => `JSON を読み込みました (${n})。「全32プリセットを実機へ書き戻す」で実機へ反映できます。`,
+    logLoadJsonErr: (m) => `JSON 読込エラー: ${m}`,
+  },
+};
+
+let lang = 'en';
+try {
+  const savedLang = localStorage.getItem('itg_harmonizer_lang');
+  if (savedLang === 'jp' || savedLang === 'en') lang = savedLang;
+} catch {}
+
+const t = (key, ...args) => {
+  const entry = I18N[lang]?.[key] ?? I18N.en[key];
+  return typeof entry === 'function' ? entry(...args) : entry;
+};
+
+const state = new HarmonizerEditorState();
+let device = null;
+let opening = false;
+let connState = 'disconnected'; // 'disconnected' | 'connecting' | 'connected' | 'error'
+
+const el = {
+  btnLangEn: document.querySelector('#btn-lang-en'),
+  btnLangJp: document.querySelector('#btn-lang-jp'),
+  status: document.querySelector('#status'),
+  btnConnect: document.querySelector('#btn-connect'),
+  btnDemo: document.querySelector('#btn-demo'),
+  btnRead: document.querySelector('#btn-read'),
+  btnWriteAll: document.querySelector('#btn-write-all'),
+  saveFilename: document.querySelector('#save-filename'),
+  btnRefreshName: document.querySelector('#btn-refresh-name'),
+  btnSaveJson: document.querySelector('#btn-save-json'),
+  btnLoadJson: document.querySelector('#btn-load-json'),
+  fileInput: document.querySelector('#file-input'),
+  progressWrap: document.querySelector('#progress-wrap'),
+  progressFill: document.querySelector('#progress-fill'),
+  progressText: document.querySelector('#progress-text'),
+  globalMidiCh: document.querySelector('#global-midi-ch'),
+  metaActiveSlot: document.querySelector('#meta-active-slot'),
+  tbody: document.querySelector('#preset-tbody'),
+  editorHeading: document.querySelector('#editor-heading'),
+  btnAudition: document.querySelector('#btn-audition'),
+  btnWriteOne: document.querySelector('#btn-write-one'),
+  edName: document.querySelector('#ed-name'),
+  edKey1: document.querySelector('#ed-key1'),
+  edKey2: document.querySelector('#ed-key2'),
+  edScale: document.querySelector('#ed-scale'),
+  edInterval: document.querySelector('#ed-interval'),
+  edEnc2: document.querySelector('#ed-enc2'),
+  edMix: document.querySelector('#ed-mix'),
+  edMixVal: document.querySelector('#ed-mix-val'),
+  edDetune: document.querySelector('#ed-detune'),
+  edDetuneVal: document.querySelector('#ed-detune-val'),
+  logBox: document.querySelector('#log-box'),
+};
+
+function makeDefaultFilename() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `ITG_Harmonizer_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.json`;
+}
+
+function log(msg) {
+  const time = new Date().toLocaleTimeString(lang === 'jp' ? 'ja-JP' : 'en-US', { hour12: false });
+  el.logBox.textContent = `[${time}] ${msg}\n` + el.logBox.textContent;
+}
+
+function setProgress(cur, total) {
+  el.progressWrap.hidden = cur == null;
+  if (cur != null) {
+    el.progressFill.style.width = `${Math.round((cur / total) * 100)}%`;
+    el.progressText.textContent = `${cur} / ${total}`;
+  }
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang === 'jp' ? 'ja' : 'en';
+  el.btnLangEn.classList.toggle('active', lang === 'en');
+  el.btnLangJp.classList.toggle('active', lang === 'jp');
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const key = node.getAttribute('data-i18n');
+    if (key && I18N[lang][key] != null) node.textContent = I18N[lang][key];
+  });
+  updateStatusBadge();
+  render();
+}
+
+function updateStatusBadge() {
+  if (connState === 'connecting') {
+    el.status.className = 'status-badge';
+    el.status.textContent = t('statusConnecting');
+  } else if (connState === 'connected' && device) {
+    el.status.className = 'status-badge ok';
+    el.status.textContent = device.transport === 'demo' ? t('statusDemo') : t('statusConnected', device.portName);
+  } else if (connState === 'error') {
+    el.status.className = 'status-badge err';
+    el.status.textContent = t('statusError');
+  } else {
+    el.status.className = 'status-badge';
+    el.status.textContent = t('statusNotConnected');
+  }
+}
+
+function setLang(nextLang) {
+  lang = nextLang === 'jp' ? 'jp' : 'en';
+  try { localStorage.setItem('itg_harmonizer_lang', lang); } catch {}
+  applyLanguage();
+}
+
+el.btnLangEn.addEventListener('click', () => setLang('en'));
+el.btnLangJp.addEventListener('click', () => setLang('jp'));
+
+function fillSelect(select, items, labelFn = (x) => x) {
+  select.innerHTML = '';
+  items.forEach((item, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = labelFn(item, idx);
+    select.appendChild(opt);
+  });
+}
+
+fillSelect(el.edKey1, KEYS);
+fillSelect(el.edKey2, KEYS);
+fillSelect(el.edScale, SCALES);
+fillSelect(el.edInterval, INTERVALS);
+fillSelect(el.edEnc2, ENC2_MODES);
+
+el.globalMidiCh.innerHTML = '<option value="0">OMNI (All)</option>';
+for (let ch = 1; ch <= 16; ch++) {
+  const opt = document.createElement('option');
+  opt.value = String(ch);
+  opt.textContent = `CH ${ch}`;
+  el.globalMidiCh.appendChild(opt);
+}
+
+el.saveFilename.value = makeDefaultFilename();
+
+function render() {
+  const canAct = state.connected && !state.busy;
+  el.btnConnect.disabled = opening || state.connected || state.busy;
+  el.btnDemo.disabled = opening || state.connected || state.busy;
+  el.btnRead.disabled = !canAct;
+  el.btnWriteAll.disabled = !canAct;
+  el.btnAudition.disabled = !canAct;
+  el.btnWriteOne.disabled = !canAct;
+
+  el.globalMidiCh.value = String(state.midiChannel);
+  el.metaActiveSlot.textContent = String(state.activeSlot + 1).padStart(2, '0');
+
+  el.tbody.innerHTML = '';
+  state.presets.forEach((p, idx) => {
+    const tr = document.createElement('tr');
+    if (idx === state.selectedSlot) tr.classList.add('selected');
+    if (idx === state.activeSlot) tr.classList.add('active-slot');
+
+    const slotStr = String(idx + 1).padStart(2, '0') + (idx === state.activeSlot ? ' ★' : '');
+    const cells = [
+      slotStr,
+      p.name,
+      `${KEYS[p.key1]} / ${KEYS[p.key2]}`,
+      SCALES[p.scale],
+      INTERVALS[p.interval],
+      `${p.mix}%`,
+      ENC2_MODES[p.enc2_mode],
+    ];
+    cells.forEach((txt, colIdx) => {
+      const td = document.createElement('td');
+      td.textContent = txt;
+      if (colIdx === 0 && idx === state.activeSlot) td.title = t('starTitle');
+      tr.appendChild(td);
+    });
+    tr.addEventListener('click', () => {
+      state.selectedSlot = idx;
+      render();
+    });
+    tr.addEventListener('dblclick', async () => {
+      if (!canAct) return;
+      try {
+        await state.selectSlotOnDevice(idx);
+        log(t('logSwitchDone', String(idx + 1).padStart(2, '0'), p.name));
+      } catch (e) {
+        log(t('logSwitchErr', e.message));
+      }
+    });
+    el.tbody.appendChild(tr);
+  });
+
+  const cur = state.presets[state.selectedSlot];
+  el.editorHeading.textContent = t('editHeading', String(state.selectedSlot + 1).padStart(2, '0'));
+  el.edName.value = cur.name;
+  el.edKey1.value = String(cur.key1);
+  el.edKey2.value = String(cur.key2);
+  el.edScale.value = String(cur.scale);
+  el.edInterval.value = String(cur.interval);
+  el.edEnc2.value = String(cur.enc2_mode);
+  el.edMix.value = String(cur.mix);
+  el.edMixVal.textContent = `${cur.mix}%`;
+  el.edDetune.value = String(cur.detune);
+  el.edDetuneVal.textContent = `${cur.detune > 0 ? '+' : ''}${cur.detune} ct`;
+}
+
+function updateSelectedPreset(patch) {
+  Object.assign(state.presets[state.selectedSlot], patch);
+  render();
+}
+
+el.edName.addEventListener('change', () => updateSelectedPreset({ name: sanitizeName(el.edName.value) }));
+el.edKey1.addEventListener('change', () => updateSelectedPreset({ key1: Number(el.edKey1.value) }));
+el.edKey2.addEventListener('change', () => updateSelectedPreset({ key2: Number(el.edKey2.value) }));
+el.edScale.addEventListener('change', () => updateSelectedPreset({ scale: Number(el.edScale.value) }));
+el.edInterval.addEventListener('change', () => updateSelectedPreset({ interval: Number(el.edInterval.value) }));
+el.edEnc2.addEventListener('change', () => updateSelectedPreset({ enc2_mode: Number(el.edEnc2.value) }));
+el.edMix.addEventListener('input', () => {
+  const v = clampInt(el.edMix.value, 0, 100, 50);
+  state.presets[state.selectedSlot].mix = v;
+  el.edMixVal.textContent = `${v}%`;
+});
+el.edMix.addEventListener('change', render);
+el.edDetune.addEventListener('input', () => {
+  const v = clampInt(el.edDetune.value, -20, 20, 0);
+  state.presets[state.selectedSlot].detune = v;
+  el.edDetuneVal.textContent = `${v > 0 ? '+' : ''}${v} ct`;
+});
+el.edDetune.addEventListener('change', render);
+el.globalMidiCh.addEventListener('change', () => {
+  state.midiChannel = clampInt(el.globalMidiCh.value, 0, 16, 0);
+  render();
+});
+
+async function connect(demo = false) {
+  if (opening || state.connected) return;
+  opening = true;
+  connState = 'connecting';
+  updateStatusBadge();
+  render();
+  try {
+    if (demo) {
+      history.replaceState(null, '', '?demo=1');
+    }
+    device = await openDevice(target, (b) => state.receive(b), () => {
+      state.disconnect();
+      connState = 'error';
+      updateStatusBadge();
+      log(t('logDisconnected'));
+    });
+    state.transport = device;
+    state.connected = true;
+    connState = 'connected';
+    updateStatusBadge();
+    log(t('logConnecting', el.status.textContent));
+    await state.readAllFromDevice((c, total) => setProgress(c, total));
+    setProgress(null);
+    log(t('logReadDoneMeta', state.appVersion, String(state.activeSlot + 1).padStart(2, '0')));
+  } catch (e) {
+    state.disconnect();
+    connState = 'error';
+    updateStatusBadge();
+    log(t('logErr', e.message));
+  } finally {
+    opening = false;
+    setProgress(null);
+    render();
+  }
+}
+
+el.btnConnect.addEventListener('click', () => connect(false));
+el.btnDemo.addEventListener('click', () => connect(true));
+
+el.btnRead.addEventListener('click', async () => {
+  try {
+    log(t('logReadingAll'));
+    await state.readAllFromDevice((c, total) => setProgress(c, total));
+    log(t('logReadDone'));
+  } catch (e) {
+    log(t('logReadErr', e.message));
+  } finally {
+    setProgress(null);
+  }
+});
+
+el.btnWriteAll.addEventListener('click', async () => {
+  if (!confirm(t('confirmWriteAll'))) return;
+  try {
+    log(t('logWritingAll'));
+    await state.writeAllToDevice((c, total) => setProgress(c, total));
+    log(t('logWriteDone'));
+  } catch (e) {
+    log(t('logWriteErr', e.message));
+  } finally {
+    setProgress(null);
+  }
+});
+
+el.btnWriteOne.addEventListener('click', async () => {
+  const slot = state.selectedSlot;
+  try {
+    await state.writeSinglePreset(slot);
+    log(t('logWriteOneDone', String(slot + 1).padStart(2, '0'), state.presets[slot].name));
+  } catch (e) {
+    log(t('logSaveErr', e.message));
+  }
+});
+
+el.btnAudition.addEventListener('click', async () => {
+  const slot = state.selectedSlot;
+  try {
+    await state.selectSlotOnDevice(slot);
+    log(t('logSwitchDone', String(slot + 1).padStart(2, '0'), state.presets[slot].name));
+  } catch (e) {
+    log(t('logSwitchErr', e.message));
+  }
+});
+
+el.btnRefreshName.addEventListener('click', () => {
+  el.saveFilename.value = makeDefaultFilename();
+});
+
+el.btnSaveJson.addEventListener('click', async () => {
+  let filename = (el.saveFilename.value || '').trim() || makeDefaultFilename();
+  if (!filename.toLowerCase().endsWith('.json')) filename += '.json';
+  el.saveFilename.value = filename;
+
+  const jsonText = JSON.stringify(state.toExportObject(), null, 2);
+
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'ITG Harmonizer Preset JSON', accept: { 'application/json': ['.json'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(jsonText);
+      await writable.close();
+      log(t('logSavedFile', handle.name));
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+
+  const blob = new Blob([jsonText], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  log(t('logDownloadedFile', filename));
+});
+
+el.btnLoadJson.addEventListener('click', () => {
+  el.fileInput.value = '';
+  el.fileInput.click();
+});
+
+el.fileInput.addEventListener('change', async () => {
+  const file = el.fileInput.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const obj = JSON.parse(text);
+    state.loadFromExportObject(obj);
+    log(t('logLoadedJson', file.name));
+  } catch (e) {
+    log(t('logLoadJsonErr', e.message));
+  }
+});
+
+state.addEventListener('change', render);
+state.addEventListener('busy', render);
+
+if (window.CreatorHost) {
+  el.btnDemo.hidden = true;
+  window.addEventListener('creatorstatechange', (e) => {
+    if (e.detail.connected) connect(false);
+    else { device?.close(); state.disconnect(); connState = 'disconnected'; updateStatusBadge(); }
+  });
+  window.creator.connection().then((s) => { if (s.connected) connect(false); });
+}
+if (new URLSearchParams(location.search).get('demo') === '1') {
+  connect(true);
+}
+
+applyLanguage();
+
+})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "entries": {
+    "web": "web/index.html"
+  },
+  "entry": "web/index.html",
+  "format": "clcontrol",
+  "id": "org.itg.harmonizer-box.controller",
+  "interfaces": [
+    "web"
+  ],
+  "name": "ITG Harmonizer Preset Editor",
+  "permissions": [
+    "midi"
+  ],
+  "target": {
+    "appId": "org.itg.harmonizer-box",
+    "appVersion": "1.1.0",
+    "protocolVersion": 1
+  },
+  "version": 1
+}

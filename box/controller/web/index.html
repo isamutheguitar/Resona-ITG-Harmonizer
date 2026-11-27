@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ITG Harmonizer Preset Editor</title>
+  <link rel="stylesheet" href="../shared/control.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="title-wrap">
+        <div class="brand">ITG / RESONA BOX WEB EDITOR</div>
+        <h1>ITG Harmonizer <span>Preset Manager</span></h1>
+      </div>
+      <div class="conn-panel">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" id="btn-lang-en" class="lang-btn active">EN</button>
+          <button type="button" id="btn-lang-jp" class="lang-btn">JP</button>
+        </div>
+        <span id="status" class="status-badge" role="status">Not Connected</span>
+        <button id="btn-connect" type="button" class="btn btn-primary" data-i18n="btnConnect">Connect Resona Box</button>
+        <button id="btn-demo" type="button" class="btn btn-ghost" data-i18n="btnDemo">Demo</button>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Backup and Restore Controls">
+      <div class="tool-group">
+        <button id="btn-read" type="button" class="btn btn-cyan" data-i18n="btnRead" disabled>Read 32 Presets from Box</button>
+        <button id="btn-write-all" type="button" class="btn btn-amber" data-i18n="btnWriteAll" disabled>Write All 32 to Box</button>
+      </div>
+      <div class="tool-group file-group">
+        <label class="file-name-label" for="save-filename" data-i18n="lblFilename">Filename:</label>
+        <input id="save-filename" type="text" class="input-filename" spellcheck="false">
+        <button id="btn-refresh-name" type="button" class="btn btn-ghost" data-i18n="btnRefreshName">Timestamp</button>
+        <button id="btn-save-json" type="button" class="btn btn-green" data-i18n="btnSaveJson">Save As (JSON)</button>
+        <button id="btn-load-json" type="button" class="btn btn-ghost" data-i18n="btnLoadJson">Load JSON</button>
+        <input id="file-input" type="file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+
+    <div class="progress-wrap" id="progress-wrap" hidden>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <span id="progress-text">0 / 32</span>
+    </div>
+
+    <div class="global-bar">
+      <div class="meta-item">
+        <label for="global-midi-ch">MIDI Channel</label>
+        <select id="global-midi-ch"></select>
+      </div>
+      <div class="meta-item">
+        <span><span data-i18n="lblActiveSlot">Active Slot:</span> <strong id="meta-active-slot">01</strong></span>
+      </div>
+      <div class="meta-item">
+        <span class="hint" data-i18n="hintBackup">Back up as JSON before updating or reinstalling the Box App, then write presets back anytime.</span>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <section class="preset-list-panel" aria-label="32 Presets">
+        <div class="panel-header">
+          <h2 data-i18n="listHeading">Presets (01 - 32)</h2>
+          <small data-i18n="listSubhint">★ = Active on Box · Click to edit · Double-click to switch on Box</small>
+        </div>
+        <div class="table-scroll">
+          <table class="preset-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Key 1 / 2</th>
+                <th>Scale</th>
+                <th>Harm</th>
+                <th>Mix</th>
+                <th>SW</th>
+              </tr>
+            </thead>
+            <tbody id="preset-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="editor-panel" aria-label="Selected Preset Editor">
+        <div class="panel-header">
+          <h2 id="editor-heading">Edit Slot 01</h2>
+          <div class="editor-actions">
+            <button id="btn-audition" type="button" class="btn btn-ghost" data-i18n="btnAudition" disabled>Select on Box</button>
+            <button id="btn-write-one" type="button" class="btn btn-cyan" data-i18n="btnWriteOne" disabled>Save This Slot to Box</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field field-wide">
+            <label for="ed-name" data-i18n="lblPresetName">Preset Name (max 15 chars: A-Z 0-9 - _ /)</label>
+            <input id="ed-name" type="text" maxlength="15" autocomplete="off">
+          </div>
+
+          <div class="field">
+            <label for="ed-key1" data-i18n="lblKey1">Key 1 (Cyan)</label>
+            <select id="ed-key1"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-key2" data-i18n="lblKey2">Key 2 (Amber)</label>
+            <select id="ed-key2"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-scale" data-i18n="lblScale">Scale</label>
+            <select id="ed-scale"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-interval" data-i18n="lblInterval">Harmony Interval</label>
+            <select id="ed-interval"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-enc2" data-i18n="lblEnc2">ENC2 Switch Mode</label>
+            <select id="ed-enc2"></select>
+          </div>
+
+          <div class="field">
+            <label for="ed-mix"><span data-i18n="lblMix">Mix:</span> <strong id="ed-mix-val">50%</strong></label>
+            <input id="ed-mix" type="range" min="0" max="100" value="50">
+          </div>
+
+          <div class="field field-wide">
+            <label for="ed-detune"><span data-i18n="lblDetune">Detune:</span> <strong id="ed-detune-val">0 ct</strong></label>
+            <input id="ed-detune" type="range" min="-20" max="20" value="0">
+          </div>
+        </div>
+
+        <div id="log-box" class="log-box" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

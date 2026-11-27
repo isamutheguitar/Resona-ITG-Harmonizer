@@ -1,0 +1,11 @@
+{
+  "name": "ITG Harmonizer",
+  "id": "org.itg.harmonizer-box",
+  "version": "1.1.0",
+  "api": 1,
+  "description": "Dedicated Box App for Intelligent Harmonizer",
+  "kind": "app",
+  "sources": [
+    "src/app.cpp"
+  ]
+}
