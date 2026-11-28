@@ -73,5 +73,6 @@ Because the official Resona Box Web Editor only accesses the standard 50-slot pr
 
 ## Changes
 
+- 1.1.1: Added custom ITG hardware boot splash logo (`itg_splash.h`).
 - 1.1.0: Support for saving presets in the web editor ([https://isamutheguitar.com/Resona/ITG_Harmonizer/](https://isamutheguitar.com/Resona/ITG_Harmonizer/)), PC JSON backup/restore (`ITG_Harmonizer_YYYYMMDD_hhmmss.json`), live 32-slot editing/auditioning, and `EN`/`JP` UI toggle.
 - 1.0.0: Initial release synced with ITG Harmonizer DSP (`0..11` keys, `1..4` scales).

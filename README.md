@@ -13,7 +13,7 @@ Detects single-note pitch with a 3x-downsampled incremental YIN tracker and gene
 ```text
 Resona-ITG-Harmonizer/
 ├── dsp/       # Sound Module (org.itg.harmonizer-dsp v1.0.0)
-├── box/       # Companion Box App (org.itg.harmonizer-box v1.1.0) & Web Editor
+├── box/       # Companion Box App (org.itg.harmonizer-box v1.1.1) & Web Editor
 └── LICENSE    # GNU General Public License v3.0
 ```
 

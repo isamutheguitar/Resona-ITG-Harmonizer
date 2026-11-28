@@ -19,6 +19,8 @@
 #include <resona/math.h>
 #include <resona/platform.h>
 #include <resona/rgb.h>
+#include <resona/startup_helpers.h>
+#include "itg_splash.h"
 
 namespace {
 
@@ -403,7 +405,7 @@ static void handle_sysex(AppState *st, uint32_t port, const uint8_t *data, uint3
             (uint8_t)kMaxPresets,                        // 32 presets
             (uint8_t)(st->cur_slot & 0x7Fu),             // active slot
             (uint8_t)(st->store.midi_channel & 0x7Fu),   // midi channel (0..16)
-            1u, 1u, 0u,                                  // app version 1.1.0
+            1u, 1u, 1u,                                  // app version 1.1.1
             0xF7u
         };
         send_sysex(st, port, reply, sizeof(reply));
@@ -937,6 +939,10 @@ static int app_init(void *state, const resona_platform *p)
     AppState *st = static_cast<AppState *>(state);
     memset(st, 0, sizeof(*st));
     st->p = p;
+    const int splash = resona_startup_splash_apply(p, kItgSplash, sizeof kItgSplash);
+    if (splash < 0 && splash != RESONA_ERR_UNSUPPORTED && p && p->log) {
+        p->log("ITG Splash: boot animation could not be saved");
+    }
     st->dirty = true;
 
     load_store(st);
@@ -1147,7 +1153,7 @@ const resona_app kApp = {
     sizeof(resona_app),
     "org.itg.harmonizer-box",
     "ITG Harmonizer",
-    "1.1.0",
+    "1.1.1",
     sizeof(AppState),
     16384u,
     app_init,
