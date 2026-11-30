@@ -1,6 +1,9 @@
 # Resona-ITG-Harmonizer
 
-![ITG Harmonizer Box App](box/images/screen.png)
+<p align="left">
+  <img src="box/images/cover.jpg" alt="ITG Harmonizer Cover" width="220" />
+  <img src="box/images/screen.png" alt="ITG Harmonizer Box App" width="409" />
+</p>
 
 Intelligent monophonic diatonic harmonizer **DSP Sound Module** and **Resona Box App** (+ Web Preset Editor) for the **LIVTRA Resona Box** (`v2.0.0`).
 

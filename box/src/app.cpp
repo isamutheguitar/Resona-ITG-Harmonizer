@@ -922,7 +922,7 @@ static void draw_main_screen(AppState *st, const resona_ui *ui)
     }
     ui->text(ui->ctx, 10, 155, 1, (st->focus == FOCUS_ENC2_MODE) ? focus_col : COL_CYAN, buf);
 
-    if (!st->dsp_ready) {
+    if (!st->dsp_ready && st->dsp_error != RESONA_ERR_UNSUPPORTED) {
         ui->rect(ui->ctx, 106, 149, 208, 19, COL_RED);
         ui->text(ui->ctx, 122, 155, 1, COL_WHITE, "INSTALL ITG HARMONIZER DSP");
     } else if (st->dsp_fault != 0u) {
