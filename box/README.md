@@ -10,13 +10,13 @@
 
 ![ITG Harmonizer screen](images/screen.png)
 
-An intelligent diatonic pitch harmonizer app for Resona Box. Tracks single-note guitar playing and adds harmony voices locked to your chosen root key (`C`–`B`) and scale (`MAJOR`, `NAT MINOR`, `HARM MIN`, `MEL MINOR`), with dual switchable keys (`K1` / `K2`), 32 user presets, fine detune, and programmable lower-encoder switch modes.
+An intelligent diatonic pitch harmonizer app (`v2.0.0`) for Resona Box. Tracks single-note guitar playing and adds harmony voices locked to your chosen root key (`C`–`B`) and scale (`MAJOR`, `NAT MINOR`, `HARM MIN`, `MEL MINOR`, `DORIAN`, `MIXOLYDIAN`), with dual switchable keys (`K1` / `K2`), 32 user presets, Wet Tone EQ, Pre-Delay, Formant preservation, fine detune, and programmable lower-encoder switch modes.
 
 ## Included audio algorithm
 
-- **ITG Harmonizer DSP** `1.0.0` (`org.itg.harmonizer-dsp`) — **must be installed** on your Resona Box alongside this Box App.
+- **ITG Harmonizer DSP** `2.0.0` (`org.itg.harmonizer-dsp`) — **must be installed** on your Resona Box alongside this Box App.
 
-> **Important:** Install **ITG Harmonizer DSP (`1.0.0`)** before running ITG Harmonizer (otherwise the footer displays `INSTALL ITG HARMONIZER DSP`). Pitch detection is monophonic, so single-note melodies and riffs track most accurately. Unsaved edits to a preset slot are lost if you switch to another slot before saving via **MENU → SAVE PRESET**.
+> **Important:** Install **ITG Harmonizer DSP (`2.0.0`)** before running ITG Harmonizer (otherwise the footer displays `INSTALL ITG HARMONIZER DSP`). Pitch detection is monophonic, so single-note melodies and riffs track most accurately. Unsaved edits to a preset slot are lost if you switch to another slot before saving via **MENU → SAVE**.
 
 ## Encoder controls
 
@@ -24,10 +24,10 @@ On Resona Box, **upper** refers to Encoder 1 (`SELECTOR`) and **lower** refers t
 
 | Mode | Turn upper | Press upper | Hold upper | Turn lower | Press lower | Hold lower |
 | --- | --- | --- | --- | --- | --- | --- |
-| **PLAY** | Move focus (`PRESET`, `K1`, `K2`, `SCALE`, `HARM`, `SW`) | Enter **EDIT** mode for focused item | Open **RENAME PRESET** (if `PRESET` focused) or **MENU** | Adjust wet/dry **MIX** (`0–100%`, 1% steps) | Execute `SW` action (`TOGGLE` bypass, `MOM-ON`, or `KEY1/2` switch) | In `MOM-ON`, keep harmony active while held and bypass on release* |
-| **EDIT** | Change focused value (`PRESET 01–32`, `K1`/`K2`, `SCALE`, `HARM`, `SW`) | Exit **EDIT** mode | Open **RENAME PRESET** (if `PRESET` focused) or **MENU** | Adjust wet/dry **MIX** (`0–100%`, 1% steps) | Execute `SW` action | Same as **PLAY** |
-| **MENU** | Move row (`RENAME`, `SAVE`, `RELOAD`, `DETUNE`, `MIDI CH`, `BACK`) or edit `DETUNE` / `MIDI CH` | Run selected action or toggle edit on `DETUNE` / `MIDI CH` | Return to **PLAY** | Adjust wet/dry **MIX** (`0–100%`) | Execute `SW` action | Same as **PLAY** |
-| **RENAME** | Move cursor (1–15) or select character when editing | Toggle character edit at cursor | Save new name to current slot and return to **PLAY** | Adjust wet/dry **MIX** (`0–100%`) | Execute `SW` action | Same as **PLAY** |
+| **PLAY** | Move focus (`PRESET`, `K1`, `K2`, `SCALE`, `HARM`, `SW`) | Enter **EDIT** mode for focused item | Open **RENAME PRESET** (if `PRESET` focused) or **MENU** | Adjust wet/dry **MIX** (`0–100%`, 2% steps) | Execute `SW` action (`TOGGLE` bypass, `MOM-ON`, or `KEY1/2` switch) | In `MOM-ON`, keep harmony active while held and bypass on release* |
+| **EDIT** | Change focused value (`PRESET 01–32`, `K1`/`K2`, `SCALE`, `HARM`, `SW`) | Exit **EDIT** mode | Open **RENAME PRESET** (if `PRESET` focused) or **MENU** | Adjust wet/dry **MIX** (`0–100%`, 2% steps) | Execute `SW` action | Same as **PLAY** |
+| **MENU (3×3)** | Move tile (`RENAME`, `SAVE`, `RELOAD`, `TONE EQ`, `PRE-DELAY`, `FORMANT`, `DETUNE`, `MIDI CH`, `BACK`) or edit selected value | Run selected action or toggle edit on numeric/MIDI tiles | Return to **PLAY** | Adjust wet/dry **MIX** (`0–100%`, 2% steps) | Execute `SW` action | Same as **PLAY** |
+| **RENAME** | Move cursor (1–15) or select character when editing | Toggle character edit at cursor | Save new name to current slot and return to **PLAY** | Adjust wet/dry **MIX** (`0–100%`, 2% steps) | Execute `SW` action | Same as **PLAY** |
 
 *\*`MOM-ON` requires firmware key-release (`EV_KEY`) support; if key-release events are unavailable, pressing lower behaves as a bypass toggle.*
 
@@ -41,12 +41,15 @@ On Resona Box, **upper** refers to Encoder 1 (`SELECTOR`) and **lower** refers t
 
 ## Parameters, Scales & Harmony Intervals
 
-- **PRESET**: 32 slots (`01`–`32`), each storing `K1`, `K2`, `SCALE`, `HARM`, `MIX`, `SW`, and `DETUNE`. Save edits via **Hold upper → SAVE PRESET**.
+- **PRESET**: 32 slots (`01`–`32`), each storing `K1`, `K2`, `SCALE`, `HARM`, `MIX`, `SW`, `TONE`, `PRE-DELAY`, `FORMANT`, and `DETUNE`. Save edits via **Hold upper → SAVE**.
 - **K1 / K2**: `C`, `C#`, `D`, `Eb`, `E`, `F`, `F#`, `G`, `Ab`, `A`, `Bb`, `B`
-- **SCALE**: `MAJOR`, `NAT MINOR` (Natural Minor), `HARM MIN` (Harmonic Minor), `MEL MINOR` (Melodic Minor)
-- **HARM (Interval)**: `-1 OCT`, `-6TH`, `-5TH`, `-4TH`, `-3RD`, `+3RD`, `+4TH`, `+5TH`, `+6TH`, `+1 OCT`
-- **MIX**: `0%` – `100%` (1% steps)
-- **DETUNE** *(in MENU)*: `-20 ct` to `+20 ct`
+- **SCALE**: `MAJOR`, `NAT MINOR` (Natural Minor), `HARM MIN` (Harmonic Minor), `MEL MINOR` (Melodic Minor), `DORIAN`, `MIXOLYDIAN`
+- **HARM (Interval)**: `-1 OCT`, `-6TH`, `-5TH`, `-4TH`, `-3RD` *(default)*, `+3RD`, `+4TH`, `+5TH`, `+6TH`, `+1 OCT`
+- **MIX**: `0%` – `100%` (2% steps)
+- **TONE EQ** *(in MENU)*: `-100%` to `+100%` (5% steps, default `0%`)
+- **PRE-DELAY** *(in MENU)*: `0 ms` to `60 ms` (1 ms steps, default `12 ms`)
+- **FORMANT** *(in MENU)*: `0%` to `100%` (10% steps, default `100%`)
+- **DETUNE** *(in MENU)*: `-20 ct` to `+20 ct` (1 ct steps, default `0 ct`)
 - **MIDI CHANNEL** *(in MENU)*: `OMNI` or `CH 1` – `CH 16` (saved automatically on change)
 
 ## MIDI control
@@ -73,6 +76,7 @@ Because the official Resona Box Web Editor only accesses the standard 50-slot pr
 
 ## Changes
 
+- 2.0.0: Paired with ITG Harmonizer DSP `2.0.0`; added 3×3 Settings tiles (`TONE EQ`, `PRE-DELAY`, `FORMANT`, `DETUNE`, `MIDI CH`) and `DORIAN`/`MIXOLYDIAN` scales; enlarged `K1`/`K2` display and MIX arc/needle with `2%` step control; changed default harmony interval to `-3RD`.
 - 1.1.1: Added custom ITG hardware boot splash logo (`itg_splash.h`).
 - 1.1.0: Support for saving presets in the web editor ([https://isamutheguitar.com/Resona/ITG_Harmonizer/](https://isamutheguitar.com/Resona/ITG_Harmonizer/)), PC JSON backup/restore (`ITG_Harmonizer_YYYYMMDD_hhmmss.json`), live 32-slot editing/auditioning, and `EN`/`JP` UI toggle.
 - 1.0.0: Initial release synced with ITG Harmonizer DSP (`0..11` keys, `1..4` scales).

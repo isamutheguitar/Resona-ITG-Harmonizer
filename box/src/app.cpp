@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 Isamu Sam (isamutheguitar)
+// Copyright (C) 2026 Isamu Sam (isamutheguitar)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This program is free software: you can redistribute it and/or modify
@@ -25,10 +25,11 @@
 namespace {
 
 static constexpr uint32_t kStoreMagic = 0x484D5A31u;  // 'HMZ1'
-static constexpr uint16_t kStoreVersion = 1u;
+static constexpr uint16_t kStoreVersion = 2u;
 static constexpr uint32_t kMaxPresets = 32u;
 static constexpr uint32_t kNameMaxLen = 15u;          // 15 chars + NUL = 16 bytes
 static constexpr const char *kPackId = "org.itg.harmonizer-dsp";
+static constexpr const char *kPackVersion = "2.0.0";
 
 enum ParamIndex : uint32_t {
     P_BYPASS = 0,
@@ -37,6 +38,9 @@ enum ParamIndex : uint32_t {
     P_INTERVAL = 3,
     P_MIX = 4,
     P_DETUNE = 5,
+    P_TONE = 6,
+    P_PREDELAY = 7,
+    P_FORMANT = 8,
 };
 
 enum Enc2Mode : uint8_t {
@@ -66,22 +70,28 @@ enum MenuRow : uint8_t {
     MENU_RENAME = 0,
     MENU_SAVE = 1,
     MENU_LOAD = 2,
-    MENU_DETUNE = 3,
-    MENU_MIDI_CH = 4,
-    MENU_BACK = 5,
-    MENU_COUNT = 6,
+    MENU_TONE = 3,
+    MENU_PREDELAY = 4,
+    MENU_FORMANT = 5,
+    MENU_DETUNE = 6,
+    MENU_MIDI_CH = 7,
+    MENU_BACK = 8,
+    MENU_COUNT = 9,
 };
 
 struct HarmonizerPreset {
     char name[16];      // Preset name (NUL-terminated)
     uint8_t key1;       // 0..11
     uint8_t key2;       // 0..11
-    uint8_t scale;      // 0..6
+    uint8_t scale;      // 0..5 (Major..Mixolydian)
     uint8_t interval;   // 0..9
     uint8_t mix;        // 0..100
     uint8_t enc2_mode;  // 0:Toggle, 1:Momentary1(ON), 2:Momentary2(Key1/2)
     int8_t detune;      // -20..20
-    uint8_t reserved[9];
+    int8_t tone;        // -100..100 (step 5)
+    uint8_t predelay_ms;// 0..60 (step 1, default 12)
+    uint8_t formant_pct;// 0..100 (step 10, default 100)
+    uint8_t reserved[6];
 };
 
 struct AppStoreData {
@@ -96,8 +106,8 @@ static const char *const kKeyNames[12] = {
     "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"
 };
 
-static const char *const kScaleNames[4] = {
-    "MAJOR", "NAT MINOR", "HARM MIN", "MEL MINOR"
+static const char *const kScaleNames[6] = {
+    "MAJOR", "NAT MINOR", "HARM MIN", "MEL MINOR", "DORIAN", "MIXOLYDIAN"
 };
 
 static const char *const kIntervalNames[10] = {
@@ -199,10 +209,13 @@ static void init_default_store(AppStoreData &s)
         pr.key1 = 0u;      // C
         pr.key2 = 7u;      // G
         pr.scale = 0u;     // Major
-        pr.interval = (i == 2u) ? 7u : (i == 3u) ? 9u : (i == 4u) ? 0u : 5u;
-        pr.mix = (i == 5u) ? 35u : 50u;
+        pr.interval = (i == 2u) ? 7u : (i == 3u) ? 9u : (i == 4u) ? 0u : 4u;
+        pr.mix = (i == 5u) ? 36u : 50u;
         pr.enc2_mode = ENC2_TOGGLE;
         pr.detune = (i == 5u) ? 10 : 0;
+        pr.tone = 0;
+        pr.predelay_ms = 12u;
+        pr.formant_pct = 100u;
     }
 }
 
@@ -223,12 +236,23 @@ static void load_store(AppState *st)
     if (st->p->app_store_read && cap >= sizeof(AppStoreData)) {
         if (st->p->app_store_read(0u, &st->store, sizeof(AppStoreData)) == RESONA_OK &&
             st->store.magic == kStoreMagic &&
-            st->store.version == kStoreVersion) {
+            (st->store.version == kStoreVersion || st->store.version == 1u)) {
             if (st->store.active_slot >= kMaxPresets) {
                 st->store.active_slot = 0u;
             }
             if (st->store.midi_channel > 16u) {
                 st->store.midi_channel = 0u;
+            }
+            if (st->store.version == 1u) {
+                for (uint32_t i = 0u; i < kMaxPresets; ++i) {
+                    HarmonizerPreset &pr = st->store.presets[i];
+                    pr.tone = 0;
+                    pr.predelay_ms = 12u;
+                    pr.formant_pct = 100u;
+                    memset(pr.reserved, 0, sizeof(pr.reserved));
+                }
+                st->store.version = kStoreVersion;
+                save_store(st);
             }
             return;
         }
@@ -271,6 +295,9 @@ static void sync_all_dsp_params(AppState *st)
     st->fx.param(st->dsp_handle, P_INTERVAL, (float)st->cur.interval);
     st->fx.param(st->dsp_handle, P_MIX, (float)st->cur.mix);
     st->fx.param(st->dsp_handle, P_DETUNE, (float)st->cur.detune);
+    st->fx.param(st->dsp_handle, P_TONE, (float)st->cur.tone);
+    st->fx.param(st->dsp_handle, P_PREDELAY, (float)st->cur.predelay_ms);
+    st->fx.param(st->dsp_handle, P_FORMANT, (float)st->cur.formant_pct);
 }
 
 static void sync_input_policy(AppState *st);
@@ -285,11 +312,15 @@ static void load_preset_slot(AppState *st, uint8_t slot)
     st->cur = st->store.presets[slot];
     st->cur.key1 %= 12u;
     st->cur.key2 %= 12u;
-    if (st->cur.scale >= 4u) st->cur.scale = 0u;
-    if (st->cur.interval > 9u) st->cur.interval = 5u;
+    if (st->cur.scale >= 6u) st->cur.scale = 0u;
+    if (st->cur.interval > 9u) st->cur.interval = 4u;
     if (st->cur.mix > 100u) st->cur.mix = 50u;
     if (st->cur.enc2_mode >= ENC2_MODE_COUNT) st->cur.enc2_mode = ENC2_TOGGLE;
     st->cur.detune = (int8_t)clampi(st->cur.detune, -20, 20);
+    st->cur.tone = (int8_t)(clampi(((int)st->cur.tone / 5) * 5, -100, 100));
+    if (st->cur.predelay_ms > 60u) st->cur.predelay_ms = 12u;
+    if (st->cur.formant_pct > 100u) st->cur.formant_pct = 100u;
+    st->cur.formant_pct = (uint8_t)(((st->cur.formant_pct + 5u) / 10u) * 10u);
     st->cur.name[15] = '\0';
 
     st->active_key_idx = 0u;
@@ -353,7 +384,7 @@ static void connect_dsp_pack(AppState *st)
     if (st->dsp_error != RESONA_OK) {
         return;
     }
-    st->dsp_handle = st->fx.pack(kPackId);
+    st->dsp_handle = st->fx.pack(kPackId, kPackVersion);
     if (!st->dsp_handle) {
         st->dsp_error = st->fx.error();
         return;
@@ -440,8 +471,8 @@ static void handle_sysex(AppState *st, uint32_t port, const uint8_t *data, uint3
         }
         reply[23] = pr.key1 % 12u;
         reply[24] = pr.key2 % 12u;
-        reply[25] = (pr.scale < 4u) ? pr.scale : 0u;
-        reply[26] = (pr.interval <= 9u) ? pr.interval : 5u;
+        reply[25] = (pr.scale < 6u) ? pr.scale : 0u;
+        reply[26] = (pr.interval <= 9u) ? pr.interval : 4u;
         reply[27] = (pr.mix <= 100u) ? pr.mix : 50u;
         reply[28] = (pr.enc2_mode < ENC2_MODE_COUNT) ? pr.enc2_mode : 0u;
         reply[29] = (uint8_t)(clampi((int)pr.detune, -20, 20) + 20);
@@ -491,8 +522,8 @@ static void handle_sysex(AppState *st, uint32_t port, const uint8_t *data, uint3
 
         pr.key1 = data[23] % 12u;
         pr.key2 = data[24] % 12u;
-        pr.scale = (data[25] < 4u) ? data[25] : 0u;
-        pr.interval = (data[26] <= 9u) ? data[26] : 5u;
+        pr.scale = (data[25] < 6u) ? data[25] : 0u;
+        pr.interval = (data[26] <= 9u) ? data[26] : 4u;
         pr.mix = (data[27] <= 100u) ? data[27] : 50u;
         pr.enc2_mode = (data[28] < ENC2_MODE_COUNT) ? data[28] : 0u;
         pr.detune = (int8_t)(clampi((int)data[29], 0, 40) - 20);
@@ -636,8 +667,8 @@ static void adjust_main_param(AppState *st, int delta)
         break;
     }
     case FOCUS_SCALE: {
-        int next = ((int)st->cur.scale + delta) % 4;
-        if (next < 0) next += 4;
+        int next = ((int)st->cur.scale + delta) % 6;
+        if (next < 0) next += 6;
         st->cur.scale = (uint8_t)next;
         if (st->dsp_ready) {
             st->fx.param(st->dsp_handle, P_SCALE, (float)(st->cur.scale + 1u));
@@ -717,24 +748,37 @@ static void draw_rect_outline(const resona_ui *ui, int32_t x, int32_t y, int32_t
     ui->rect(ui->ctx, x + w - 1, y, 1, h, col);
 }
 
-static void draw_mix_knob(const resona_ui *ui, int32_t cx, int32_t cy, int32_t r, uint8_t mix, bool bypassed)
+static void draw_text_centered(const resona_ui *ui, int32_t box_x, int32_t box_w,
+                               int32_t y, uint8_t size, uint16_t col, const char *s)
+{
+    int32_t len = 0;
+    while (s && s[len] != '\0') {
+        ++len;
+    }
+    const int32_t tw = len * 6 * (int32_t)size;
+    int32_t tx = box_x + (box_w - tw) / 2;
+    if (tx < box_x + 2) tx = box_x + 2;
+    ui->text(ui->ctx, tx, y, size, col, s);
+}
+
+static void draw_mix_knob(const resona_ui *ui, int32_t cx, int32_t cy, int32_t r_outer, uint8_t mix, bool bypassed)
 {
     const float start_deg = 135.0f;
     const float sweep_deg = 270.0f;
     const float deg2rad = RESONA_PI / 180.0f;
-    const int steps = 36;
+    const int steps = 54;
     const float val_ratio = (float)mix * 0.01f;
     const float active_end = start_deg + sweep_deg * val_ratio;
 
-    // Draw background arc and active arc
+    // Thick outer arc expanding outward (radius r_outer-7 .. r_outer)
     for (int i = 0; i < steps; ++i) {
         const float a0 = (start_deg + sweep_deg * ((float)i / (float)steps)) * deg2rad;
         const float a1 = (start_deg + sweep_deg * ((float)(i + 1) / (float)steps)) * deg2rad;
         const float deg_mid = start_deg + sweep_deg * (((float)i + 0.5f) / (float)steps);
         const uint16_t col = (deg_mid <= active_end) ? (bypassed ? COL_MUTED : COL_CYAN) : COL_DARK;
 
-        for (int dr = -2; dr <= 0; ++dr) {
-            const float rr = (float)(r + dr);
+        for (int dr = 0; dr <= 20; ++dr) {
+            const float rr = (float)r_outer - 7.0f + (float)dr * 0.35f;
             const int32_t x0 = cx + (int32_t)(resona_cosf(a0) * rr);
             const int32_t y0 = cy + (int32_t)(resona_sinf(a0) * rr);
             const int32_t x1 = cx + (int32_t)(resona_cosf(a1) * rr);
@@ -744,16 +788,28 @@ static void draw_mix_knob(const resona_ui *ui, int32_t cx, int32_t cy, int32_t r
     }
 
     // Inner knob circle
-    ui->ellipse_fill(ui->ctx, cx, cy, r - 7, r - 7, COL_PANEL);
-    ui->ellipse(ui->ctx, cx, cy, r - 7, r - 7, COL_BORDER);
+    const int32_t r_inner = r_outer - 12;
+    ui->ellipse_fill(ui->ctx, cx, cy, r_inner, r_inner, COL_DARK);
+    ui->ellipse(ui->ctx, cx, cy, r_inner, r_inner, COL_BORDER);
 
-    // Needle
+    // Bold needle (~3.5px wide) + center pivot dot
     const float needle_rad = active_end * deg2rad;
-    const int32_t nx0 = cx + (int32_t)(resona_cosf(needle_rad) * 5.0f);
-    const int32_t ny0 = cy + (int32_t)(resona_sinf(needle_rad) * 5.0f);
-    const int32_t nx1 = cx + (int32_t)(resona_cosf(needle_rad) * (float)(r - 9));
-    const int32_t ny1 = cy + (int32_t)(resona_sinf(needle_rad) * (float)(r - 9));
-    ui->line(ui->ctx, nx0, ny0, nx1, ny1, bypassed ? COL_MUTED : COL_WHITE);
+    const float ca = resona_cosf(needle_rad);
+    const float sa = resona_sinf(needle_rad);
+    const float px = -sa;
+    const float py = ca;
+    const float len = (float)(r_inner - 2);
+    const uint16_t ncol = bypassed ? COL_MUTED : COL_WHITE;
+
+    for (int w = -2; w <= 2; ++w) {
+        const float off = (float)w * 0.7f;
+        const int32_t ox = (int32_t)(px * off);
+        const int32_t oy = (int32_t)(py * off);
+        const int32_t x1 = cx + ox + (int32_t)(ca * len);
+        const int32_t y1 = cy + oy + (int32_t)(sa * len);
+        ui->line(ui->ctx, cx + ox, cy + oy, x1, y1, ncol);
+    }
+    ui->ellipse_fill(ui->ctx, cx, cy, 4, 4, bypassed ? COL_MUTED : COL_CYAN);
 }
 
 static void draw_meter(const resona_ui *ui, int32_t x, int32_t y, const char *lbl, uint32_t lvl)
@@ -798,21 +854,35 @@ static void draw_main_screen(AppState *st, const resona_ui *ui)
     const uint8_t active_key = (st->active_key_idx == 0u) ? st->cur.key1 : st->cur.key2;
     const uint16_t active_col = st->bypassed ? COL_MUTED : (st->active_key_idx == 0u ? COL_CYAN : COL_AMBER);
 
-    // Large Active Key
-    ui->text(ui->ctx, 18, 42, 4, active_col, kKeyNames[active_key]);
+    // Large Active Key (left column X: 12..70)
+    draw_text_centered(ui, 12, 58, 42, 4, active_col, kKeyNames[active_key]);
 
-    // K1 / K2 sub-boxes
-    st->p->format(buf, sizeof(buf), "K1:%s", kKeyNames[st->cur.key1]);
-    ui->rect(ui->ctx, 88, 38, 54, 18, (st->active_key_idx == 0u) ? COL_DARK : COL_PANEL);
-    draw_rect_outline(ui, 88, 38, 54, 18,
-                      (st->focus == FOCUS_KEY1) ? focus_col : ((st->active_key_idx == 0u) ? COL_CYAN : COL_BORDER));
-    ui->text(ui->ctx, 93, 43, 1, (st->active_key_idx == 0u) ? COL_WHITE : COL_MUTED, buf);
+    // K1 / K2 large tiles (X: 74..204, Y: 36..80 -> 62x44 each, size-3 key name)
+    const bool k1_act = (st->active_key_idx == 0u);
+    const bool k1_foc = (st->focus == FOCUS_KEY1);
+    ui->rect(ui->ctx, 74, 36, 62, 44, k1_act ? COL_DARK : COL_PANEL);
+    if (k1_foc) {
+        draw_rect_outline(ui, 74, 36, 62, 44, focus_col);
+        draw_rect_outline(ui, 75, 37, 60, 42, focus_col);
+    } else {
+        draw_rect_outline(ui, 74, 36, 62, 44, k1_act ? COL_CYAN : COL_BORDER);
+    }
+    draw_text_centered(ui, 74, 62, 40, 1, k1_foc ? focus_col : (k1_act ? COL_CYAN : COL_MUTED), "KEY 1");
+    draw_text_centered(ui, 74, 62, 52, 3, (k1_foc && st->editing) ? COL_EDIT : (k1_act ? COL_WHITE : COL_MUTED),
+                       kKeyNames[st->cur.key1]);
 
-    st->p->format(buf, sizeof(buf), "K2:%s", kKeyNames[st->cur.key2]);
-    ui->rect(ui->ctx, 148, 38, 54, 18, (st->active_key_idx == 1u) ? COL_DARK : COL_PANEL);
-    draw_rect_outline(ui, 148, 38, 54, 18,
-                      (st->focus == FOCUS_KEY2) ? focus_col : ((st->active_key_idx == 1u) ? COL_AMBER : COL_BORDER));
-    ui->text(ui->ctx, 153, 43, 1, (st->active_key_idx == 1u) ? COL_WHITE : COL_MUTED, buf);
+    const bool k2_act = (st->active_key_idx == 1u);
+    const bool k2_foc = (st->focus == FOCUS_KEY2);
+    ui->rect(ui->ctx, 142, 36, 62, 44, k2_act ? COL_DARK : COL_PANEL);
+    if (k2_foc) {
+        draw_rect_outline(ui, 142, 36, 62, 44, focus_col);
+        draw_rect_outline(ui, 143, 37, 60, 42, focus_col);
+    } else {
+        draw_rect_outline(ui, 142, 36, 62, 44, k2_act ? COL_AMBER : COL_BORDER);
+    }
+    draw_text_centered(ui, 142, 62, 40, 1, k2_foc ? focus_col : (k2_act ? COL_AMBER : COL_MUTED), "KEY 2");
+    draw_text_centered(ui, 142, 62, 52, 3, (k2_foc && st->editing) ? COL_EDIT : (k2_act ? COL_WHITE : COL_MUTED),
+                       kKeyNames[st->cur.key2]);
 
     // Scale row
     ui->rect(ui->ctx, 14, 84, 190, 22, COL_DARK);
@@ -837,9 +907,10 @@ static void draw_main_screen(AppState *st, const resona_ui *ui)
     // 3. Main Area Right: MIX Knob (X: 215..312, Y: 32..140)
     ui->rect(ui->ctx, 215, 32, 97, 108, COL_PANEL);
     draw_rect_outline(ui, 215, 32, 97, 108, COL_BORDER);
-    draw_mix_knob(ui, 263, 76, 30, st->cur.mix, st->bypassed);
-    st->p->format(buf, sizeof(buf), "MIX %u%%", (unsigned)st->cur.mix);
-    ui->text(ui->ctx, 232, 120, 1, COL_WHITE, buf);
+    draw_mix_knob(ui, 263, 72, 35, st->cur.mix, st->bypassed);
+    draw_text_centered(ui, 215, 97, 98, 1, COL_MUTED, "MIX");
+    st->p->format(buf, sizeof(buf), "%u%%", (unsigned)st->cur.mix);
+    draw_text_centered(ui, 215, 97, 111, 3, st->bypassed ? COL_MUTED : COL_WHITE, buf);
 
     // 4. Footer bar (Y: 146..172)
     ui->rect(ui->ctx, 0, 146, 320, 26, COL_HEADER);
@@ -861,54 +932,105 @@ static void draw_main_screen(AppState *st, const resona_ui *ui)
     } else if (st->now_ms < st->toast_until_ms) {
         ui->text(ui->ctx, 114, 155, 1, COL_GREEN, st->toast);
     } else {
-        const char *sign = (st->cur.detune > 0) ? "+" : "";
-        if (st->store.midi_channel) {
-            st->p->format(buf, sizeof(buf), "DETUNE %s%dct  MIDI:%u", sign, (int)st->cur.detune,
-                          (unsigned)st->store.midi_channel);
-        } else {
-            st->p->format(buf, sizeof(buf), "DETUNE %s%dct  MIDI:OMNI", sign, (int)st->cur.detune);
-        }
-        ui->text(ui->ctx, 112, 155, 1, COL_MUTED, buf);
+        st->p->format(buf, sizeof(buf), "T:%+d PD:%ums FM:%u%% DET:%+d",
+                      (int)st->cur.tone, (unsigned)st->cur.predelay_ms,
+                      (unsigned)st->cur.formant_pct, (int)st->cur.detune);
+        ui->text(ui->ctx, 108, 155, 1, COL_MUTED, buf);
     }
 }
 
 static void draw_menu_screen(AppState *st, const resona_ui *ui)
 {
-    char buf[48];
+    char buf[32];
     const uint16_t focus_col = st->menu_editing ? COL_EDIT : COL_FOCUS;
 
-    ui->rect(ui->ctx, 0, 0, 320, 26, COL_HEADER);
-    ui->text(ui->ctx, 10, 6, 2, COL_CYAN, "PRESET & SETTINGS");
-    ui->rect(ui->ctx, 0, 26, 320, 1, COL_BORDER);
+    // Header (Y: 0..22)
+    ui->rect(ui->ctx, 0, 0, 320, 22, COL_HEADER);
+    ui->text(ui->ctx, 8, 3, 2, COL_CYAN, "SETTINGS");
+    if (st->menu_editing) {
+        ui->text(ui->ctx, 198, 7, 1, COL_EDIT, "EDITING  CLICK:DONE");
+    } else {
+        ui->text(ui->ctx, 192, 7, 1, COL_MUTED, "TURN:MOVE  CLICK:SEL");
+    }
+    ui->rect(ui->ctx, 0, 22, 320, 1, COL_BORDER);
 
-    const char *labels[MENU_COUNT] = {
-        "RENAME PRESET", "SAVE PRESET", "RELOAD PRESET", "DETUNE", "MIDI CHANNEL", "BACK TO PLAY"
-    };
+    // 3x3 Tile Grid (100x45 per tile, 4px gaps, balanced margins)
+    static constexpr int32_t kTileW = 100;
+    static constexpr int32_t kTileH = 45;
+    static constexpr int32_t kGridX0 = 6;
+    static constexpr int32_t kGridY0 = 26;
+    static constexpr int32_t kStepX = 104;
+    static constexpr int32_t kStepY = 49;
+
+    const uint32_t sel_idx = (uint32_t)st->menu_row;
 
     for (uint32_t i = 0u; i < MENU_COUNT; ++i) {
-        const int32_t y = 34 + (int32_t)i * 21;
-        const bool sel = ((uint32_t)st->menu_row == i);
-        ui->rect(ui->ctx, 12, y, 296, 19, sel ? COL_DARK : COL_PANEL);
-        if (sel) {
-            draw_rect_outline(ui, 12, y, 296, 19, focus_col);
-        }
-        ui->text(ui->ctx, 20, y + 6, 1, sel ? COL_WHITE : COL_MUTED, labels[i]);
+        const uint32_t col = i % 3u;
+        const uint32_t row = i / 3u;
+        const int32_t x = kGridX0 + (int32_t)col * kStepX;
+        const int32_t y = kGridY0 + (int32_t)row * kStepY;
+        const bool sel = (sel_idx == i);
 
-        if (i == MENU_RENAME) {
-            ui->text(ui->ctx, 180, y + 6, 1, COL_CYAN, st->cur.name);
-        } else if (i == MENU_SAVE || i == MENU_LOAD) {
+        ui->rect(ui->ctx, x, y, kTileW, kTileH, sel ? COL_DARK : COL_PANEL);
+        if (sel) {
+            draw_rect_outline(ui, x, y, kTileW, kTileH, focus_col);
+            draw_rect_outline(ui, x + 1, y + 1, kTileW - 2, kTileH - 2, focus_col);
+        } else {
+            draw_rect_outline(ui, x, y, kTileW, kTileH, COL_BORDER);
+        }
+
+        const uint16_t title_col = sel ? COL_WHITE : COL_MUTED;
+        const uint16_t val_col = (sel && st->menu_editing) ? COL_EDIT : (sel ? COL_FOCUS : COL_WHITE);
+
+        switch (i) {
+        case MENU_RENAME:
+            draw_text_centered(ui, x, kTileW, y + 8, 2, sel ? focus_col : COL_CYAN, "RENAME");
+            draw_text_centered(ui, x, kTileW, y + 30, 1, sel ? COL_WHITE : COL_MUTED, st->cur.name);
+            break;
+        case MENU_SAVE:
+            draw_text_centered(ui, x, kTileW, y + 8, 2, sel ? focus_col : COL_AMBER, "SAVE");
             st->p->format(buf, sizeof(buf), "SLOT %02u", (unsigned)(st->cur_slot + 1u));
-            ui->text(ui->ctx, 180, y + 6, 1, COL_AMBER, buf);
-        } else if (i == MENU_DETUNE) {
-            st->p->format(buf, sizeof(buf), "%+d ct", (int)st->cur.detune);
-            ui->text(ui->ctx, 180, y + 6, 1, sel ? focus_col : COL_WHITE, buf);
-        } else if (i == MENU_MIDI_CH) {
+            draw_text_centered(ui, x, kTileW, y + 30, 1, sel ? COL_WHITE : COL_MUTED, buf);
+            break;
+        case MENU_LOAD:
+            draw_text_centered(ui, x, kTileW, y + 8, 2, sel ? focus_col : COL_AMBER, "RELOAD");
+            st->p->format(buf, sizeof(buf), "SLOT %02u", (unsigned)(st->cur_slot + 1u));
+            draw_text_centered(ui, x, kTileW, y + 30, 1, sel ? COL_WHITE : COL_MUTED, buf);
+            break;
+        case MENU_TONE:
+            draw_text_centered(ui, x, kTileW, y + 6, 1, title_col, "TONE EQ");
+            st->p->format(buf, sizeof(buf), "%+d%%", (int)st->cur.tone);
+            draw_text_centered(ui, x, kTileW, y + 21, 2, val_col, buf);
+            break;
+        case MENU_PREDELAY:
+            draw_text_centered(ui, x, kTileW, y + 6, 1, title_col, "PRE-DELAY");
+            st->p->format(buf, sizeof(buf), "%u MS", (unsigned)st->cur.predelay_ms);
+            draw_text_centered(ui, x, kTileW, y + 21, 2, val_col, buf);
+            break;
+        case MENU_FORMANT:
+            draw_text_centered(ui, x, kTileW, y + 6, 1, title_col, "FORMANT");
+            st->p->format(buf, sizeof(buf), "%u%%", (unsigned)st->cur.formant_pct);
+            draw_text_centered(ui, x, kTileW, y + 21, 2, val_col, buf);
+            break;
+        case MENU_DETUNE:
+            draw_text_centered(ui, x, kTileW, y + 6, 1, title_col, "DETUNE");
+            st->p->format(buf, sizeof(buf), "%+d CT", (int)st->cur.detune);
+            draw_text_centered(ui, x, kTileW, y + 21, 2, val_col, buf);
+            break;
+        case MENU_MIDI_CH:
+            draw_text_centered(ui, x, kTileW, y + 6, 1, title_col, "MIDI CH");
             if (st->store.midi_channel == 0u) {
                 st->p->format(buf, sizeof(buf), "OMNI");
             } else {
                 st->p->format(buf, sizeof(buf), "CH %u", (unsigned)st->store.midi_channel);
             }
-            ui->text(ui->ctx, 180, y + 6, 1, sel ? focus_col : COL_WHITE, buf);
+            draw_text_centered(ui, x, kTileW, y + 21, 2, val_col, buf);
+            break;
+        case MENU_BACK:
+        default:
+            draw_text_centered(ui, x, kTileW, y + 9, 2, sel ? focus_col : COL_CYAN, "BACK");
+            draw_text_centered(ui, x, kTileW, y + 31, 1, sel ? COL_WHITE : COL_MUTED, "TO PLAY");
+            break;
         }
     }
 }
@@ -980,7 +1102,24 @@ static void handle_selector_event(AppState *st, const resona_event &ev)
     } else if (st->screen == SCR_MENU) {
         if (ev.kind == RESONA_EVENT_TURN) {
             if (st->menu_editing) {
-                if (st->menu_row == MENU_DETUNE) {
+                if (st->menu_row == MENU_TONE) {
+                    const int v = clampi((int)st->cur.tone + ev.value * 5, -100, 100);
+                    st->cur.tone = (int8_t)((v / 5) * 5);
+                    if (st->dsp_ready) {
+                        st->fx.param(st->dsp_handle, P_TONE, (float)st->cur.tone);
+                    }
+                } else if (st->menu_row == MENU_PREDELAY) {
+                    st->cur.predelay_ms = (uint8_t)clampi((int)st->cur.predelay_ms + ev.value, 0, 60);
+                    if (st->dsp_ready) {
+                        st->fx.param(st->dsp_handle, P_PREDELAY, (float)st->cur.predelay_ms);
+                    }
+                } else if (st->menu_row == MENU_FORMANT) {
+                    const int v = clampi((int)st->cur.formant_pct + ev.value * 10, 0, 100);
+                    st->cur.formant_pct = (uint8_t)((v / 10) * 10);
+                    if (st->dsp_ready) {
+                        st->fx.param(st->dsp_handle, P_FORMANT, (float)st->cur.formant_pct);
+                    }
+                } else if (st->menu_row == MENU_DETUNE) {
                     st->cur.detune = (int8_t)clampi((int)st->cur.detune + ev.value, -20, 20);
                     if (st->dsp_ready) {
                         st->fx.param(st->dsp_handle, P_DETUNE, (float)st->cur.detune);
@@ -1011,6 +1150,9 @@ static void handle_selector_event(AppState *st, const resona_event &ev)
                 set_toast(st, "PRESET RELOADED");
                 st->screen = SCR_MAIN;
                 break;
+            case MENU_TONE:
+            case MENU_PREDELAY:
+            case MENU_FORMANT:
             case MENU_DETUNE:
             case MENU_MIDI_CH:
                 st->menu_editing = !st->menu_editing;
@@ -1060,8 +1202,8 @@ static void app_event(void *state, const resona_app_event *e)
             handle_selector_event(st, e->u.input);
         } else if (e->u.input.input == RESONA_INPUT_CUSTOMIZE) {
             if (e->u.input.kind == RESONA_EVENT_TURN) {
-                const int next = clampi((int)st->cur.mix + e->u.input.value, 0, 100);
-                st->cur.mix = (uint8_t)next;
+                const int next = clampi((int)st->cur.mix + e->u.input.value * 2, 0, 100);
+                st->cur.mix = (uint8_t)((next / 2) * 2);
                 if (st->dsp_ready) {
                     st->fx.param(st->dsp_handle, P_MIX, (float)st->cur.mix);
                 }
@@ -1153,7 +1295,7 @@ const resona_app kApp = {
     sizeof(resona_app),
     "org.itg.harmonizer-box",
     "ITG Harmonizer",
-    "1.1.1",
+    "2.0.0",
     sizeof(AppState),
     16384u,
     app_init,

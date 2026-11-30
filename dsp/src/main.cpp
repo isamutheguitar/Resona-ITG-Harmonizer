@@ -1,3 +1,18 @@
+// Copyright (C) 2026 Isamu Sam (isamutheguitar)
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
 // main.cpp: the glue between the module interface and your code. You rarely change it.
 //
 //   dsp.cpp    the algorithm: dsp_init, dsp_param, dsp_process
@@ -19,12 +34,12 @@ struct State {
     Screen screen;
 };
 
-void init(void *s, const resona_host *)
+void init(void *s, const resona_host *host)
 {
     State *st = static_cast<State *>(s);
     st->changes = {};
-    dsp_init(st->dsp);
-    screen_init(st->screen, "ITG HARMONIZER DSP");
+    dsp_init(st->dsp, host ? static_cast<float>(host->sample_rate) : 48000.0f);
+    screen_init(st->screen, "ITG HARMONIZER 2.0");
     for (uint32_t i = 0; i < P_COUNT; ++i) {
         dsp_param(st->dsp, i, kParams[i].def);
     }
@@ -79,9 +94,9 @@ float get_param(const void *s, uint32_t index)
 
 const resona_module kModule = {
     RESONA_MODULE_ABI, sizeof(resona_module),
-    "org.itg.harmonizer-dsp", "ITG Harmonizer DSP", "1.0.0",
+    "org.itg.harmonizer-dsp", "ITG Harmonizer DSP", "2.0.0",
     RESONA_LAYOUT_MONO, RESONA_RATE_48000,
-    sizeof(State), P_COUNT, kParams, nullptr,
+    sizeof(State), P_COUNT, kParams, kParamExt,
     init, reset, set_param, process, ui_draw, on_event, get_param,
 };
 

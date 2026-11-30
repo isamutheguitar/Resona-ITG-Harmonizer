@@ -15,7 +15,7 @@
   ],
   "target": {
     "appId": "org.itg.harmonizer-box",
-    "appVersion": "1.1.1",
+    "appVersion": "2.0.0",
     "protocolVersion": 1
   },
   "version": 1

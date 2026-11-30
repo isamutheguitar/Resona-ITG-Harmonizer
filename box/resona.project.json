@@ -1,7 +1,7 @@
 {
   "name": "ITG Harmonizer",
   "id": "org.itg.harmonizer-box",
-  "version": "1.1.1",
+  "version": "2.0.0",
   "api": 1,
   "description": "Dedicated Box App for Intelligent Harmonizer",
   "kind": "app",
